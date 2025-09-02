@@ -1,0 +1,44 @@
+#!/bin/bash
+
+# Create symlinks from -Users-rab-* to -home-rab-* directories
+# This allows Claude Code to find sessions regardless of which path it uses
+
+CLAUDE_DIR="$HOME/.claude/projects"
+
+# Counter for new symlinks created
+new_links=0
+
+# Find all -home-rab- directories and create corresponding -Users-rab- symlinks
+for home_dir in "$CLAUDE_DIR"/-home-rab-*; do
+    # Skip if not a directory
+    [ -d "$home_dir" ] || continue
+    
+    # Get the directory name and create the -Users- version
+    dir_name=$(basename "$home_dir")
+    users_dir_name="${dir_name//-home-rab-/-Users-rab-}"
+    users_dir_path="$CLAUDE_DIR/$users_dir_name"
+    
+    # Check if symlink or directory already exists
+    if [ ! -e "$users_dir_path" ]; then
+        # Create symlink (use -- to handle filenames starting with -)
+        (cd "$CLAUDE_DIR" && ln -s -- "$dir_name" "$users_dir_name")
+        echo "Created symlink: $users_dir_name -> $dir_name"
+        ((new_links++))
+    elif [ -L "$users_dir_path" ]; then
+        # Symlink already exists, verify it points to the right place
+        current_target=$(readlink "$users_dir_path")
+        if [ "$current_target" != "$dir_name" ]; then
+            echo "Warning: $users_dir_name points to $current_target, not $dir_name"
+        fi
+    elif [ -d "$users_dir_path" ]; then
+        # Real directory exists, don't overwrite
+        echo "Note: $users_dir_name exists as a real directory (not a symlink)"
+    fi
+done
+
+if [ $new_links -eq 0 ]; then
+    # Silent exit when no new links created (for cron)
+    exit 0
+else
+    echo "Created $new_links new symlink(s)"
+fi
